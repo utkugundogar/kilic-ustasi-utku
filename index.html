@@ -1,0 +1,1136 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>Kılıç Ustası Utku</title>
+<meta name="claude:search" content="Tarayıcıda oynanan üç bölümlü 3D platform oyunu. Kıvırcık saçlı blok karakter gökyüzü adalarında koşar, katanayla düşmanları yener, altın ve anahtar toplayıp kapıdan geçer, parkur yapar ve sonda bossla dövüşüp kral tacını alır. Kod Türkçe yorumludur, Three.js ile yazılmıştır. Blocky platformer, obby, sword, boss fight.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&display=swap">
+<style>
+:root{color-scheme:light;--ink:#12324a;--red:#e8383d;--gold:#ffc52e}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{overflow:hidden;background:linear-gradient(#1c93d6,#7fd0ee 48%,#ffe6c2);color:var(--ink);font:500 17px/1.45 "Baloo 2",system-ui,sans-serif;user-select:none;-webkit-user-select:none}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+button{font:700 20px/1 "Baloo 2",system-ui,sans-serif;color:#fff;background:var(--red);border:0;border-radius:16px;min-height:52px;padding:6px 28px 2px;box-shadow:0 5px 0 #a81f2a;cursor:pointer}
+button:active{transform:translateY(4px);box-shadow:0 1px 0 #a81f2a}
+button:focus-visible{outline:4px solid #fff;outline-offset:3px}
+#bilgi{position:fixed;top:14px;left:16px;right:16px;display:flex;justify-content:space-between;pointer-events:none;font-weight:800;font-size:26px;color:#fff;text-shadow:0 2px 0 #0d5c8c}
+#bilgi span{display:flex;align-items:center;gap:8px}
+#bilgi i{width:24px;height:24px;border-radius:50%;background:var(--gold);border:4px solid #e79a00}
+#duyuru{position:fixed;top:24%;left:0;right:0;text-align:center;pointer-events:none;font-weight:800;font-size:46px;line-height:1.1;color:#fff;text-shadow:0 3px 0 #0d5c8c;opacity:0;transition:opacity .2s}
+#duyuru.acik{opacity:1}
+#panel{position:fixed;inset:0;display:grid;place-items:end center;padding:20px 16px 7vh}
+#panel[hidden]{display:none}
+#panel>div{width:min(430px,100%);background:#fff;border-radius:26px;padding:22px 26px 28px;text-align:center;box-shadow:0 10px 0 #0d5c8c40}
+h1{margin:0;font-size:40px;line-height:1.05;font-weight:800}
+p{margin:8px 0 18px}
+#zipla,#vur{position:fixed;right:20px;bottom:28px;width:96px;height:96px;border-radius:50%;padding:0;touch-action:none;display:none}
+#vur{bottom:140px;background:#2f6fe0;box-shadow:0 5px 0 #1c469a}
+@media(pointer:coarse){#zipla,#vur{display:block}}
+label{display:block;font-weight:700}
+input[type=range]{width:100%;height:44px;margin:0 0 12px;accent-color:var(--red);cursor:pointer}
+#nisan{position:fixed;left:50%;top:50%;width:10px;height:10px;margin:-5px;border-radius:50%;background:#39ff14;box-shadow:0 0 0 2px #06220a;pointer-events:none;transition:transform .1s}
+#nisan.hedefte{transform:scale(1.9)}
+#nisan[hidden]{display:none}
+body.b2{background:linear-gradient(#6a3fa0,#f0708a 52%,#ffd08a)}
+body.b3{background:linear-gradient(#0d0b2b,#3a1a5e 55%,#a8325a)}
+#bilgi{align-items:flex-start}
+#anahtarVar{font-size:19px;background:var(--gold);color:var(--ink);text-shadow:none;border-radius:10px;padding:3px 10px 0}
+#anahtarVar[hidden],#bossCan[hidden],#bolumSec[hidden]{display:none!important}
+#bossCan{position:fixed;top:62px;left:50%;width:min(440px,86vw);transform:translateX(-50%);text-align:center;color:#fff;font-weight:800;font-size:20px;text-shadow:0 2px 0 #0008;pointer-events:none}
+#bossCan div{display:grid;grid-template-columns:repeat(10,1fr);gap:4px;background:#14081f;padding:5px;border-radius:10px}
+#bossCan i{height:16px;border-radius:4px;background:#ff3b4e}
+#bossCan i.bos{background:#4a3355}
+#bolumSec{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:0 0 14px}
+#bolumSec button{background:#e4edf3;color:var(--ink);box-shadow:none;font-size:17px;min-height:46px;padding:4px 4px 0}
+#bolumSec button[aria-pressed=true]{background:#1c6fb0;color:#fff}
+#bolumSec button:disabled{opacity:.45;cursor:default}
+#perde{position:fixed;inset:0;background:#fff;opacity:0;pointer-events:none;transition:opacity .5s}
+#perde.acik{opacity:1;transition:none}
+</style>
+</head>
+<body>
+<canvas id="sahne"></canvas>
+<div id="bilgi"><span><i></i><b id="skor">0 / 15</b><b id="anahtarVar" hidden>Anahtar</b></span><span><b id="bolumAdi">Bölüm 1</b></span><b id="sure">0,0 sn</b></div>
+<div id="bossCan" hidden>Boynuz Kral<div></div></div>
+<div id="perde"></div>
+<div id="duyuru" role="status"></div>
+<div id="nisan" hidden></div>
+<button id="zipla">Zıpla</button>
+<button id="vur">Kılıç</button>
+<div id="panel"><div>
+  <h1 id="baslik">Kılıç Ustası Utku</h1>
+  <p id="mesaj">WASD ile koş, Space ile zıpla. Fareyle nişan al, sol tıkla katananı savur, tekerlekle yakınlaş. Altınları topla, düşmandan düşen anahtarı al ve kapıdan geç.</p>
+  <div id="bolumSec"></div>
+  <label for="fareAyari">Kamera hızı <b id="fareYazi">3</b></label>
+  <input id="fareAyari" type="range" min="1" max="10" step="0.5" value="3">
+  <button id="basla">Başla</button>
+</div></div>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
+<script>
+{
+// ============================================================
+// 1) AYARLAR: Oyunun hissini değiştirmek için bu sayılarla oyna
+// ============================================================
+const HIZ = 7;          // karakterin koşma hızı
+const ZIPLAMA = 7.5;    // zıplama gücü
+const YERCEKIMI = 18;   // büyürse karakter daha çabuk düşer
+const AYAK = 0.6;       // karakterin ortasından ayağına uzaklık
+const GENISLIK = 0.32;  // karakterin yarı genişliği
+const BOY = 1.5;        // karakterin boyu
+const KATANA_BOYU = BOY / 2; // katana, karakterin yarısı uzunlukta
+const EN_YAKIN = 2.5, EN_UZAK = 12;   // tekerlekle kamera ne kadar yaklaşıp uzaklaşabilir
+const KILIC_MENZILI = 2.1;   // kılıç ne kadar uzağa yetişir
+const KILIC_BEKLEME = 0.45;  // iki savuruş arasındaki en kısa süre (sn)
+const BOSS_CANI = 10;   // boss kaç darbede yenilir
+const ZORLUK = 1;       // düşmanların ve platformların hızı: 0.7 kolay, 1.3 çok zor
+
+// ------------------------------------------------------------
+// BÖLÜMLER: her bölüm bir nesne. Yeni bölüm yapmak = buraya yeni bir nesne eklemek
+// platformlar: x, z = ortası | en, boy = genişliği | ust = üst yüzeyinin yüksekliği
+//   hareket: eksen = hangi yönde | mesafe = ortadan ne kadar uzaklaşır | tur = gidip gelme süresi (sn)
+//   duser: true = basınca kısa süre sonra düşer, sonra geri gelir
+//   kayit: [x, z] = kayıt noktası, bayrak: [x, z] = bayrağın yeri
+// altinlar: [x, z, platformun yüksekliği]
+// dusmanlar: tur = 'devriye' | 'kovalayan' | 'ucan' | 'boss',  can = kaç darbede yenilir
+// ------------------------------------------------------------
+const bolumler = [
+  { // ---------- BÖLÜM 1: alıştırma ----------
+    sis: 0x9bd9ee, zemin: ['#fff1d6', '#ffb066', 0xe8703a], bulut: 0xffffff,
+    platformlar: [
+      { x: 0,   z: 0,   en: 10, boy: 10, ust: 0 },
+      { x: 0,   z: -9,  en: 3,  boy: 8,  ust: 0 },
+      { x: 0,   z: -17, en: 10, boy: 8,  ust: 0,       kayit: [0, -14],     bayrak: [2.4, -13.4] },
+      { x: -9,  z: -17.5, en: 4, boy: 5, ust: 0.6,     kayit: [-9, -16],    bayrak: [-10.6, -15.4] },
+      { x: -9,  z: -25, en: 4,  boy: 6,  ust: 1.2,     kayit: [-9, -22.8],  bayrak: [-10.6, -22.4] },
+      { x: 1,   z: -25, en: 12, boy: 5,  ust: 1.2,     kayit: [-4.2, -25],  bayrak: [-4.6, -22.9] },
+      { x: 4.5, z: -31, en: 3,  boy: 4,  ust: 2,       hareket: { eksen: 'x', mesafe: 3.5, tur: 5 } },
+      { x: 5,   z: -39, en: 8,  boy: 8,  ust: 2,       kayit: [5, -36],     bayrak: [8.5, -35.5] },
+      { x: 5,   z: -49.5, en: 3, boy: 3.4, ust: 2.4,   hareket: { eksen: 'z', mesafe: 4, tur: 6 } },
+      { x: 5,   z: -61, en: 9,  boy: 9,  ust: 2.4,     kayit: [5, -57.3],   bayrak: [1.2, -57] },
+    ],
+    altinlar: [
+      [3, -3, 0], [-3, -3, 0], [0, -9, 0], [3, -17, 0], [-3, -15, 0], [-9, -17, 0.6],
+      [-9, -24, 1.2], [-9, -27, 1.2], [0, -25, 1.2], [5, -25, 1.2], [5, -40, 2],
+      [5, -58, 2.4], [2, -64, 2.4], [8, -64, 2.4], [5, -62, 2.4],
+    ],
+    dusmanlar: [
+      { tur: 'devriye', sol: -2.5,  sag: 4,    z: -17,   ust: 0,   hiz: 3.2 },
+      { tur: 'devriye', sol: -10.5, sag: -7.5, z: -25.5, ust: 1.2, hiz: 1.8 },
+      { tur: 'devriye', sol: -1.5,  sag: 6,    z: -25,   ust: 1.2, hiz: 4.2 },
+      { tur: 'devriye', sol: 2,     sag: 8,    z: -39,   ust: 2,   hiz: 5 },
+      { tur: 'kovalayan', sol: 1.2, sag: 8.8, on: -57.2, arka: -63.6, z: -61, ust: 2.4, hiz: 3.8, anahtar: true },
+    ],
+    kapi: { x: 5, z: -65, ust: 2.4 }, anahtarYeri: [5, -60, 2.4],
+  },
+  { // ---------- BÖLÜM 2: iki parkur, ikincisinde kovalamaca ----------
+    sis: 0xf08a8e, zemin: ['#ffe9f0', '#f58ab0', 0xa8386e], bulut: 0xffd9c8,
+    platformlar: [
+      { x: 0,   z: 0,     en: 10, boy: 10, ust: 0 },
+      // 1. parkur
+      { x: 0,   z: -7.5,  en: 2,  boy: 2,  ust: 0.4 },
+      { x: 2.5, z: -10.8, en: 2,  boy: 2,  ust: 0.9 },
+      { x: 0,   z: -14,   en: 2,  boy: 2,  ust: 1.4 },
+      { x: 0,   z: -17.8, en: 2.6, boy: 2.6, ust: 1.4, hareket: { eksen: 'x', mesafe: 3, tur: 5 } },
+      { x: 0,   z: -21.8, en: 2,  boy: 2,  ust: 1.8,   duser: true },
+      { x: 0,   z: -25.1, en: 2,  boy: 2,  ust: 2.2,   duser: true },
+      // orta ada
+      { x: 0,   z: -32,   en: 9,  boy: 9,  ust: 2.2,   kayit: [0, -30],     bayrak: [-3.6, -28.6] },
+      // 2. parkur: buraya adım atınca uçan düşman peşine düşer
+      { x: 0,   z: -39,   en: 2,  boy: 2,  ust: 2.6 },
+      { x: -3,  z: -41.8, en: 2,  boy: 2,  ust: 3.1 },
+      { x: -3,  z: -45.3, en: 2,  boy: 2,  ust: 3.5,   duser: true },
+      { x: 0,   z: -48,   en: 2,  boy: 2,  ust: 3.9,   duser: true },
+      { x: 3,   z: -51.6, en: 2.6, boy: 2.6, ust: 4.1, hareket: { eksen: 'x', mesafe: 3, tur: 4.5 } },
+      { x: 3,   z: -55.2, en: 2,  boy: 2,  ust: 4.5 },
+      { x: 3,   z: -62,   en: 10, boy: 10, ust: 4.5,   kayit: [3, -58.6],   bayrak: [-1.4, -57.6] },
+    ],
+    altinlar: [
+      [3, 0, 0], [-3, -3, 0], [2.5, -10.8, 0.9], [0, -14, 1.4], [0, -25.1, 2.2],
+      [-3, -33, 2.2], [3, -33, 2.2], [-3, -41.8, 3.1], [0, -48, 3.9], [3, -55.2, 4.5],
+      [0, -62, 4.5], [6, -62, 4.5],
+    ],
+    dusmanlar: [
+      { tur: 'ucan', x: 0, z: -25, ust: 6.5, hiz: 3.6, can: 3, tetik: -37.6, anahtar: true },
+    ],
+    kapi: { x: 3, z: -66.4, ust: 4.5 }, anahtarYeri: [3, -62, 4.5],
+  },
+  { // ---------- BÖLÜM 3: dört ada ve boss ----------
+    sis: 0x5a2560, zemin: ['#cfc4e6', '#7d5fb8', 0x3d2766], bulut: 0x8a6aa8,
+    platformlar: [
+      { x: 0, z: 0,     en: 8,  boy: 8,  ust: 0 },
+      { x: 0, z: -10,   en: 8,  boy: 7,  ust: 0.4,     kayit: [0, -7.4],    bayrak: [-3.5, -7] },
+      { x: 6, z: -19,   en: 7,  boy: 7,  ust: 1,       kayit: [6, -16.4],   bayrak: [9, -16] },
+      { x: 3, z: -25,   en: 2.8, boy: 2.8, ust: 1.4,   hareket: { eksen: 'x', mesafe: 3, tur: 5 } },
+      { x: 0, z: -31,   en: 8,  boy: 8,  ust: 1.8,     kayit: [0, -27.8],   bayrak: [-3.5, -27.5] },
+      { x: 0, z: -37.2, en: 2,  boy: 2,  ust: 2.2 },
+      { x: 0, z: -40.4, en: 2,  boy: 2,  ust: 2.5,     duser: true },
+      { x: 0, z: -46,   en: 8,  boy: 7,  ust: 2.5,     kayit: [0, -43.4],   bayrak: [-3.5, -43] },
+      { x: 0, z: -59.5, en: 18, boy: 17, ust: 2.5,     kayit: [0, -52.2],   bayrak: [-8, -51.6] },   // boss alanı
+    ],
+    altinlar: [
+      [2.5, 1, 0], [-3, -11, 0.4], [3, -11, 0.4], [4, -20, 1], [8, -20, 1], [-3, -32, 1.8],
+      [3, -32, 1.8], [0, -37.2, 2.2], [-3, -47, 2.5], [3, -47, 2.5],
+    ],
+    dusmanlar: [
+      { tur: 'devriye', sol: -3, sag: 3,   z: -11, ust: 0.4, hiz: 4 },
+      { tur: 'devriye', sol: 3.5, sag: 8.5, z: -20, ust: 1,  hiz: 4.6 },
+      { tur: 'kovalayan', sol: -3.4, sag: 3.4, on: -29.6, arka: -34.4, z: -33, ust: 1.8, hiz: 3.6 },
+      { tur: 'devriye', sol: -3, sag: 3,   z: -47, ust: 2.5, hiz: 5.4 },
+      { tur: 'boss', sol: -7.2, sag: 7.2, on: -52.8, arka: -66.2, z: -61, ust: 2.5, hiz: 3.2, can: BOSS_CANI, boyut: 2.2 },
+    ],
+  },
+];
+
+// ============================================================
+// 2) SAHNE: kamera, ışık ve çizici
+// ============================================================
+const $ = id => document.getElementById(id);
+const sahne = new THREE.Scene();
+sahne.fog = new THREE.Fog(0x9bd9ee, 28, 75);           // uzaktakiler gökyüzüne karışsın
+const kamera = new THREE.PerspectiveCamera(55, 1, 0.1, 120);
+const cizici = new THREE.WebGLRenderer({ canvas: $('sahne'), antialias: true, alpha: true });
+cizici.outputEncoding = THREE.sRGBEncoding;
+cizici.shadowMap.enabled = true;
+cizici.shadowMap.type = THREE.PCFSoftShadowMap;
+
+sahne.add(new THREE.HemisphereLight(0xe8f7ff, 0xffc894, 0.75));
+const gunes = new THREE.DirectionalLight(0xfff0d0, 0.85);
+gunes.castShadow = true;
+gunes.shadow.mapSize.set(1024, 1024);
+Object.assign(gunes.shadow.camera, { left: -16, right: 16, top: 16, bottom: -16, far: 60 });
+sahne.add(gunes, gunes.target);
+
+// Küçük bir resim çizip yüzeylere kaplamak için yardımcı
+function desen(en, boy, ciz) {
+  const c = document.createElement('canvas');
+  c.width = en; c.height = boy;
+  ciz(c.getContext('2d'));
+  const d = new THREE.CanvasTexture(c);
+  d.encoding = THREE.sRGBEncoding;
+  d.anisotropy = 8;
+  return d;
+}
+
+// ============================================================
+// 3) NESNELER: bölümün içindekiler, karakter ve bulutlar
+// ============================================================
+let bolumNo = 0, bolum = bolumler[0];
+let dunya = new THREE.Group();               // o anki bölümün bütün nesneleri burada
+let platformlar = [], altinlar = [], dusmanlar = [];
+let kapi = null, anahtar = null, tac = null, boss = null, dalga = null;
+
+const lambert = c => new THREE.MeshLambertMaterial({ color: c });
+function ekle(ana, sekil, renk, x, y, z) {
+  const m = new THREE.Mesh(sekil, renk);
+  m.position.set(x, y, z);
+  m.castShadow = true;
+  ana.add(m);
+  return m;
+}
+
+function platformKur(bilgi) {
+  const p = { ...bilgi, merkez: { x: bilgi.x, z: bilgi.z }, hizX: 0, hizZ: 0, sayac: 0, aktif: true };
+  let [acik, koyu, yanRengi] = bolum.zemin;
+  if (p.hareket) [acik, koyu, yanRengi] = ['#e6f6ff', '#3f9be0', 0x2272b8];   // hareketli: mavi
+  if (p.duser) [acik, koyu, yanRengi] = ['#fff3a8', '#f2c21c', 0xb8860b];     // düşen: sarı
+  const kareler = desen(128, 128, k => {
+    k.fillStyle = acik; k.fillRect(0, 0, 128, 128);
+    k.fillStyle = koyu; k.fillRect(0, 0, 64, 64); k.fillRect(64, 64, 64, 64);
+  });
+  kareler.wrapS = kareler.wrapT = THREE.RepeatWrapping;
+  kareler.repeat.set(p.en / 2, p.boy / 2);
+  const yan = lambert(yanRengi);
+  p.grup = new THREE.Group();                // kutu ve kaya birlikte hareket etsin
+  const kutu = ekle(p.grup, new THREE.BoxGeometry(p.en, 0.8, p.boy), [yan, yan, new THREE.MeshLambertMaterial({ map: kareler }), yan, yan, yan], 0, -0.4, 0);
+  kutu.castShadow = false; kutu.receiveShadow = true;
+  if (!p.duser) {                            // altındaki kaya: ters duran bir piramit, sadece görüntü
+    const boyu = Math.min(p.en, p.boy) * 0.8;
+    const sekil = new THREE.CylinderGeometry(0.66, 0.12, boyu, 4, 1);
+    sekil.rotateY(Math.PI / 4);
+    const kaya = ekle(p.grup, sekil, new THREE.MeshLambertMaterial({ color: 0x9a5a5f, flatShading: true }), 0, -0.8 - boyu / 2, 0);
+    kaya.scale.set(p.en, 1, p.boy);
+    kaya.castShadow = false;
+  }
+  p.grup.position.set(p.x, p.ust, p.z);
+  dunya.add(p.grup);
+  if (p.bayrak) {                            // kayıt bayrağı: ulaşınca yeşile döner
+    const direk = ekle(dunya, new THREE.CylinderGeometry(0.05, 0.05, 2, 10), lambert(0xffffff), p.bayrak[0], p.ust + 1, p.bayrak[1]);
+    p.kumas = ekle(direk, new THREE.BoxGeometry(0.8, 0.5, 0.05), lambert(0xe8383d), 0.42, 0.7, 0);
+  }
+  return p;
+}
+
+function altinKur([x, z, ust]) {
+  const sekil = new THREE.CylinderGeometry(0.45, 0.45, 0.14, 28);
+  sekil.rotateX(Math.PI / 2);
+  return ekle(dunya, sekil, new THREE.MeshPhongMaterial({ color: 0xffb000, emissive: 0x3a1c00, shininess: 90 }), x, ust + 0.9, z);
+}
+
+// Taç: hem bossun başında, hem ödül olarak, hem karakterin başında aynı fonksiyon
+function tacYap() {
+  const g = new THREE.Group();
+  const altinRengi = new THREE.MeshPhongMaterial({ color: 0xffb400, emissive: 0x5a3000, shininess: 100, side: THREE.DoubleSide });
+  ekle(g, new THREE.CylinderGeometry(0.27, 0.25, 0.14, 20, 1, true), altinRengi, 0, 0.07, 0);
+  for (let i = 0; i < 6; i++) {
+    const aci = i * Math.PI / 3;
+    ekle(g, new THREE.ConeGeometry(0.085, 0.2, 4), altinRengi, Math.sin(aci) * 0.26, 0.22, Math.cos(aci) * 0.26);
+    ekle(g, new THREE.SphereGeometry(0.035, 10, 8), new THREE.MeshPhongMaterial({ color: i % 2 ? 0x1f7be0 : 0xe01f3c, shininess: 100 }), Math.sin(aci) * 0.27, 0.07, Math.cos(aci) * 0.27);
+  }
+  return g;
+}
+
+// Düşman: gövde + iki boynuz + iki göz. Uçanın kanatları, bossun tacı da var
+function dusmanKur(yer) {
+  const d = new THREE.Group();
+  const renkler = { devriye: 0x5b2a86, kovalayan: 0xb0123c, ucan: 0x0f6b72, boss: 0x3a0d52 };
+  const govdeRengi = new THREE.MeshPhongMaterial({ color: renkler[yer.tur], shininess: 40 });
+  const beyaz = new THREE.MeshLambertMaterial({ color: yer.tur === 'boss' ? 0xffd24a : 0xffffff, emissive: yer.tur === 'boss' ? 0x7a3a00 : 0x555555 });
+  const siyah = lambert(0x140a1e);
+  ekle(d, new THREE.SphereGeometry(0.6, 28, 20), govdeRengi, 0, 0, 0);
+  for (const yan of [-1, 1]) {
+    ekle(d, new THREE.ConeGeometry(0.15, 0.42, 12), beyaz, yan * 0.36, 0.56, 0).rotation.z = -yan * 0.6;
+    ekle(d, new THREE.SphereGeometry(0.19, 16, 12), beyaz, yan * 0.23, 0.14, 0.48);
+    ekle(d, new THREE.SphereGeometry(0.09, 12, 10), siyah, yan * 0.21, 0.12, 0.64);
+    ekle(d, new THREE.BoxGeometry(0.32, 0.08, 0.1), siyah, yan * 0.23, 0.34, 0.56).rotation.z = yan * 0.45;   // kızgın kaşlar
+  }
+  const boyut = yer.boyut || 1;
+  d.userData = { can: 1, ...yer, tamCan: yer.can || 1, boyut, yaricap: 0.6 * boyut, yon: 1, canli: true, olum: 0, sonVurus: -1, parlama: 0, govdeRengi };
+  if (yer.tur === 'ucan') d.userData.kanatlar = [-1, 1].map(yan => {
+    const kanat = new THREE.Group();
+    kanat.position.set(yan * 0.5, 0.15, -0.1);
+    ekle(kanat, new THREE.BoxGeometry(0.8, 0.05, 0.5), lambert(0x1aa3a8), yan * 0.4, 0, 0);
+    d.add(kanat);
+    return kanat;
+  });
+  if (yer.tur === 'boss') {
+    const t = tacYap();
+    t.position.y = 0.52;
+    d.userData.tac = t;
+    d.add(t);
+    boss = d;
+  }
+  dunya.add(d);
+  return d;
+}
+
+function kapiKur({ x, z, ust }) {
+  const g = new THREE.Group();
+  const tas = lambert(0x5a4632);
+  for (const yan of [-1, 1]) ekle(g, new THREE.BoxGeometry(0.35, 2.8, 0.5), tas, yan * 0.95, 1.4, 0);
+  ekle(g, new THREE.BoxGeometry(2.5, 0.4, 0.6), tas, 0, 2.95, 0);
+  g.userData.kanat = ekle(g, new THREE.BoxGeometry(1.55, 2.75, 0.16), lambert(0x9a5a22), 0, 1.38, 0);
+  g.userData.kilit = ekle(g, new THREE.BoxGeometry(0.34, 0.4, 0.12), lambert(0xffc52e), 0, 1.3, 0.13);
+  g.userData.isik = ekle(g, new THREE.PlaneGeometry(1.55, 2.75), new THREE.MeshBasicMaterial({ color: 0xaaffee }), 0, 1.38, -0.05);
+  g.userData.isik.castShadow = false;
+  g.userData.isik.visible = false;
+  g.position.set(x, ust, z);
+  dunya.add(g);
+  return g;
+}
+
+function anahtarKur() {
+  const g = new THREE.Group();
+  const renk = new THREE.MeshPhongMaterial({ color: 0xffd54a, emissive: 0x6a4500, shininess: 100 });
+  ekle(g, new THREE.TorusGeometry(0.24, 0.08, 10, 24), renk, 0, 0.42, 0);
+  ekle(g, new THREE.BoxGeometry(0.12, 0.75, 0.12), renk, 0, -0.18, 0);
+  ekle(g, new THREE.BoxGeometry(0.28, 0.11, 0.12), renk, 0.18, -0.48, 0);
+  ekle(g, new THREE.BoxGeometry(0.2, 0.11, 0.12), renk, 0.15, -0.28, 0);
+  g.visible = false;
+  dunya.add(g);
+  return g;
+}
+
+// Eski bölümü silip yenisini kurar
+function bolumKur(no) {
+  dunya.traverse(o => {                      // eski nesnelerin ekran kartındaki yerini boşalt
+    o.geometry?.dispose();
+    for (const m of [o.material].flat()) if (m) { m.map?.dispose(); m.dispose(); }
+  });
+  sahne.remove(dunya);
+  dunya = new THREE.Group();
+  sahne.add(dunya);
+  bolumNo = no; bolum = bolumler[no];
+  boss = null; tac = null; dalga = null;
+  document.body.className = 'b' + (no + 1);
+  sahne.fog.color.set(bolum.sis);
+  bulutRengi.color.set(bolum.bulut);
+  platformlar = bolum.platformlar.map(platformKur);
+  altinlar = bolum.altinlar.map(altinKur);
+  dusmanlar = bolum.dusmanlar.map(dusmanKur);
+  kapi = bolum.kapi ? kapiKur(bolum.kapi) : null;
+  anahtar = anahtarKur();
+  if (boss) {
+    tac = tacYap();
+    tac.scale.setScalar(2);
+    tac.visible = false;
+    dalga = ekle(dunya, new THREE.TorusGeometry(1, 0.05, 8, 64), new THREE.MeshBasicMaterial({ color: 0xffe06a }), 0, 0, 0);
+    dalga.rotation.x = Math.PI / 2;
+    dalga.castShadow = false;
+    dalga.visible = false;
+    dunya.add(tac);
+  }
+  $('bolumAdi').textContent = 'Bölüm ' + (no + 1);
+}
+
+// Karakter: hepsi küp ve küreden. Kol ve bacaklar omuzdan ve kalçadan döner
+const renk = c => new THREE.MeshLambertMaterial({ color: new THREE.Color(c).convertSRGBToLinear() });
+const ten = renk(0xe2aa80), tisort = renk(0x1d1d24), pantolon = renk(0x2a62d0), sac = renk(0x4a2c1a), siyah = renk(0x140a1e), ayakkabi = renk(0xf4f4f4);
+function kup(en, boy, derin, malzeme, x, y, z, nereye) {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(en, boy, derin), malzeme);
+  m.position.set(x, y, z);
+  m.castShadow = true;
+  nereye.add(m);
+  return m;
+}
+function eklem(x, y, nereye) {               // dönme noktası: omuz ya da kalça
+  const g = new THREE.Group();
+  g.position.set(x, y, 0);
+  nereye.add(g);
+  return g;
+}
+const karakter = new THREE.Group();          // konumu ve baktığı yön
+const govde = new THREE.Group();             // kılıç savururken belden döner
+karakter.add(govde);
+sahne.add(karakter);
+
+kup(0.56, 0.58, 0.3, tisort, 0, 0.18, 0, govde);
+const kafa = kup(0.42, 0.4, 0.4, ten, 0, 0.68, 0, govde);
+for (const yan of [-1, 1]) kup(0.06, 0.1, 0.02, siyah, yan * 0.1, 0.02, 0.205, kafa);
+kup(0.16, 0.035, 0.02, siyah, 0, -0.1, 0.205, kafa);
+// Kıvırcık saç: başın üstüne, yanlarına ve arkasına dizilmiş küçük toplar
+const bukle = new THREE.SphereGeometry(0.105, 10, 8), bukleYerleri = [];
+for (let i = 0; i < 5; i++) for (let j = 0; j < 5; j++) for (let k = 0; k < 3; k++) {
+  const kenar = i === 0 || i === 4 || j === 0;
+  if (k > 0 && !kenar) continue;             // yanlar ve arka aşağı insin, yüz açık kalsın
+  if (k > 0 && j > 2) continue;
+  bukleYerleri.push(new THREE.Matrix4().setPosition((i - 2) * 0.11, 0.22 - k * 0.12 + Math.sin(i * 5 + j * 3) * 0.03, (j - 2) * 0.11));
+}
+// Aynı şekilden çok varsa InstancedMesh hepsini tek seferde çizer, oyun hızlanır
+const saclar = new THREE.InstancedMesh(bukle, sac, bukleYerleri.length);
+bukleYerleri.forEach((yer, i) => saclar.setMatrixAt(i, yer));
+saclar.castShadow = true;
+kafa.add(saclar);
+const basTaci = tacYap();                    // oyunu bitirince takılan kral tacı
+basTaci.position.y = 0.27;
+basTaci.visible = false;
+kafa.add(basTaci);
+const bacaklar = [-1, 1].map(yan => {
+  const b = eklem(yan * 0.14, -0.1, karakter);
+  kup(0.25, 0.42, 0.27, pantolon, 0, -0.2, 0, b);
+  kup(0.26, 0.1, 0.34, ayakkabi, 0, -0.45, 0.03, b);
+  return b;
+});
+const kollar = [-1, 1].map(yan => {
+  const k = eklem(yan * 0.39, 0.4, govde);
+  kup(0.2, 0.25, 0.24, tisort, 0, -0.08, 0, k);
+  kup(0.17, 0.3, 0.2, ten, 0, -0.35, 0, k);
+  return k;
+});
+const kilic = eklem(0, -0.46, kollar[0]);     // sağ elinde (kameraya bakarken solda görünür)
+// Katana: kırmızı sap, altın koruma ve hafif kıvrılan üç parça çelik
+const celik = new THREE.MeshPhongMaterial({ color: 0xf0f7ff, emissive: 0x66727c, shininess: 120 });
+const sapBoyu = KATANA_BOYU * 0.3, celikBoyu = KATANA_BOYU * 0.7 / 3;
+kup(0.05, 0.05, sapBoyu, renk(0xb0123c), 0, 0, sapBoyu / 2, kilic);
+kup(0.13, 0.13, 0.025, renk(0xffc52e), 0, 0, sapBoyu, kilic);
+for (let i = 0; i < 3; i++)
+  kup(0.022, 0.06 - i * 0.012, celikBoyu * 1.05, celik, 0, i * i * 0.01, sapBoyu + celikBoyu * (i + 0.5), kilic).rotation.x = -i * 0.08;
+// Savururken görünen beyaz iz
+const iz = new THREE.Mesh(
+  new THREE.RingGeometry(0.9, KILIC_MENZILI, 28, 1, -Math.PI / 2 - 1.2, 2.4),
+  new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false })
+);
+iz.rotation.x = -Math.PI / 2;
+iz.position.y = 0.2;
+karakter.add(iz);
+
+const bulutRengi = new THREE.MeshLambertMaterial({ color: 0xffffff, emissive: 0x6f8fa0 });
+const bulutlar = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 14, 10), bulutRengi, 38 * 4);
+for (let i = 0; i < 38; i++) for (let j = 0; j < 4; j++) {
+  const b = (1.1 + ((i * 7 + j * 5) % 5) * 0.22) * 1.5;
+  bulutlar.setMatrixAt(i * 4 + j, new THREE.Matrix4().makeScale(b, b * 0.55, b).setPosition(
+    ((i * 37) % 70) - 35 + (j * 1.5 - 2.2) * 1.5,
+    -11 - (i % 4) * 1.5 + Math.sin(j * 2 + i) * 0.25,
+    12 - i * 3 + Math.cos(j * 3 + i) * 1.5));
+}
+bulutlar.frustumCulled = false;
+sahne.add(bulutlar);
+
+// ============================================================
+// 4) KONTROLLER: klavye, fare ve dokunmatik
+// ============================================================
+const basili = {};                         // hangi tuşlar şu an basılı?
+const parmaklar = new Map();               // ekrana değen parmaklar
+let bakisX = 0, bakisY = -0.32;            // nişan açısı: sağ-sol ve yukarı-aşağı
+let kameraX = 0, kameraY = -0.32;          // kameranın o anki açısı, nişanı yumuşakça takip eder
+let savurmaNo = 0;                         // kaçıncı savuruş (bir savuruş aynı düşmana bir kez vursun)
+let fareKilitli = false, kilitZamani = 0;
+
+// Oyuncunun ayarları: tarayıcıda saklanır, sonraki açılışta hatırlanır
+const ayar = { hiz: 3, uzaklik: 5.8 };
+try { Object.assign(ayar, JSON.parse(localStorage.getItem('utku-ayar'))); } catch {}
+const ayariSakla = () => { try { localStorage.setItem('utku-ayar', JSON.stringify(ayar)); } catch {} };
+const hiziGoster = () => { $('fareYazi').textContent = String(ayar.hiz).replace('.', ','); };
+$('fareAyari').value = ayar.hiz;
+hiziGoster();
+$('fareAyari').addEventListener('input', e => {
+  ayar.hiz = +e.target.value;
+  hiziGoster();
+  ayariSakla();
+});
+
+// Tekerlek: yukarı yakınlaştırır, aşağı uzaklaştırır
+addEventListener('wheel', e => {
+  if (!oynaniyor) return;
+  e.preventDefault();
+  const carpan = Math.exp(THREE.MathUtils.clamp(e.deltaY, -100, 100) * 0.0012);
+  ayar.uzaklik = THREE.MathUtils.clamp(ayar.uzaklik * carpan, EN_YAKIN, EN_UZAK);
+  ayariSakla();
+}, { passive: false });
+let ziplamaIstegi = 0;                     // Space'e yeni basıldıysa 0'dan büyük
+let savurma = 0;                           // kılıç savruluyorsa kalan süre
+
+addEventListener('keydown', e => {
+  if (!oynaniyor) return;
+  if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault();
+  if (e.code === 'Space' && !e.repeat) ziplamaIstegi = 0.12;
+  if (e.code === 'KeyF' && !e.repeat) saldir();
+  basili[e.code] = true;
+});
+addEventListener('keyup', e => { basili[e.code] = false; });
+addEventListener('blur', () => { for (const k in basili) basili[k] = false; });
+
+// Kamerayı döndürür. Yukarı-aşağı bakışın bir sınırı var
+function bak(dx, dy) {
+  const carpan = ayar.hiz * 0.0004;          // ayar 1 ile 10 arasında
+  bakisX -= dx * carpan;
+  bakisY = THREE.MathUtils.clamp(bakisY - dy * carpan, -1.2, 0.1);
+}
+
+// Fareyi oyuna kilitler: imleç kaybolur, fare kamerayı döndürür. Esc ile çıkılır
+async function fareyiKilitle() {
+  if (matchMedia('(pointer:coarse)').matches) return;
+  try { await $('sahne').requestPointerLock(); } catch {}   // izin yoksa basılı tutup sürükleyerek bakılır
+}
+document.addEventListener('pointerlockchange', () => {
+  const kilitliydi = fareKilitli;
+  fareKilitli = document.pointerLockElement === $('sahne');
+  kilitZamani = performance.now();
+  if (kilitliydi && !fareKilitli && oynaniyor) duraklat();
+});
+document.addEventListener('mousemove', e => { 
+  // Kilitlendikten hemen sonra tarayıcı bazen büyük bir sıçrama yollar, onu yok say
+  if (fareKilitli && oynaniyor && performance.now() - kilitZamani > 80) bak(e.movementX, e.movementY);
+ });
+
+$('sahne').addEventListener('pointerdown', e => {
+  if (!oynaniyor) return;
+  const fare = e.pointerType === 'mouse';
+  if (fare && e.button === 0) saldir();                   // sol tık: katana
+  if (fareKilitli) return;
+  const kosma = !fare && e.clientX < innerWidth / 2;      // parmak: sol yarı koşar, sağ yarı bakar
+  parmaklar.set(e.pointerId, { kosma, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY });
+  try { $('sahne').setPointerCapture(e.pointerId); } catch {}
+});
+$('sahne').addEventListener('pointermove', e => {
+  const p = parmaklar.get(e.pointerId);
+  if (!p || fareKilitli) return;
+  if (!p.kosma) bak((e.clientX - p.x) * 2, (e.clientY - p.y) * 2);
+  p.x = e.clientX; p.y = e.clientY;
+});
+for (const olay of ['pointerup', 'pointercancel'])
+  $('sahne').addEventListener(olay, e => parmaklar.delete(e.pointerId));
+$('zipla').addEventListener('pointerdown', () => { ziplamaIstegi = 0.12; });
+$('vur').addEventListener('pointerdown', () => saldir());
+
+function saldir() {
+  if (!oynaniyor || savurma > 0) return;
+  savurma = KILIC_BEKLEME;
+  savurmaNo++;
+  hedefBakis = bakis = bakisX + Math.PI;     // savururken nişan aldığı yöne dönsün
+}
+
+// Nişan noktasının baktığı yön (yere paralel)
+const nisanYonu = () => new THREE.Vector3(-Math.sin(bakisX), 0, -Math.cos(bakisX));
+
+// Basılı tuşları, kameranın baktığı tarafa göre bir yöne çevirir
+function yonuBul() {
+  let ileri = 0, saga = 0;
+  if (basili.KeyW || basili.ArrowUp) ileri += 1;
+  if (basili.KeyS || basili.ArrowDown) ileri -= 1;
+  if (basili.KeyD || basili.ArrowRight) saga += 1;
+  if (basili.KeyA || basili.ArrowLeft) saga -= 1;
+  for (const p of parmaklar.values()) if (p.kosma) { saga = (p.x - p.x0) / 50; ileri = (p.y0 - p.y) / 50; }
+  const on = nisanYonu();
+  const yon = new THREE.Vector3(on.x * ileri - on.z * saga, 0, on.z * ileri + on.x * saga);
+  if (yon.length() > 1) yon.normalize();   // çapraz giderken daha hızlı olmasın
+  return yon;
+}
+
+// ============================================================
+// 5) OYUN KURALLARI: hareket, çarpışma, düşmanlar, bölümler
+// ============================================================
+let bakis = 0, hedefBakis = 0;             // karakterin baktığı yön (açı)
+const hizi = new THREE.Vector3();          // karakterin o anki hızı
+let zemin = null;                          // karakterin üstünde durduğu platform
+let kayit = null;                          // son kayıt noktası olan platform
+let anahtarAlindi = false, bitisSayaci = 0, uyariZamani = 0;
+let oynaniyor = false, yerde = 0, skor = 0, sure = 0;
+// Tarayıcıda saklanan ilerleme: açılan son bölüm, en iyi süre, taç kazanıldı mı
+const ilerleme = { acik: 0, rekor: 0, tac: false };
+try { Object.assign(ilerleme, JSON.parse(localStorage.getItem('utku-ilerleme'))); } catch {}
+const ilerlemeyiSakla = () => { try { localStorage.setItem('utku-ilerleme', JSON.stringify(ilerleme)); } catch {} };
+let secilen = ilerleme.acik, bastanMi = true;
+basTaci.visible = ilerleme.tac;
+
+const yaz = s => s.toFixed(1).replace('.', ',') + ' sn';
+
+// Karakteri son kayıt noktasına koyar. Altınlar, anahtar ve yenilen düşmanlar aynen kalır
+function kayittanBasla() {
+  const p = kayit || platformlar[0], [x, z] = kayit ? kayit.kayit : [0, 2];
+  karakter.position.set(x, p.ust + AYAK + 0.6, z);
+  hizi.set(0, 0, 0);
+  yerde = 0; ziplamaIstegi = 0; savurma = 0; zemin = null;
+  for (const p of platformlar) if (p.duser) { p.sayac = 0; p.aktif = true; p.grup.position.set(p.x, p.ust, p.z); }
+  for (const d of dusmanlar) if (d.userData.canli) dusmaniYerineKoy(d);
+  if (dalga) dalga.visible = false;
+}
+
+function dusmaniYerineKoy(d) {
+  const b = d.userData;
+  b.yon = 1;
+  if (b.tur === 'boss') { b.can = b.tamCan; b.durum = 'bekle'; b.sayac = 0; bossCaniGoster(); }
+  if (b.tur === 'ucan') b.uyandi = false;
+  d.position.set(b.x ?? (b.sol + b.sag) / 2, b.ust + b.yaricap, b.z);
+  d.rotation.set(0, 0, 0);
+  d.scale.setScalar(b.boyut);
+}
+
+// Bir bölümü en baştan açar
+function bolumeBasla(no) {
+  bolumKur(no);
+  kayit = null; skor = 0; anahtarAlindi = false; bitisSayaci = 0;
+  bakisX = kameraX = 0; bakisY = kameraY = -0.32;
+  bakis = hedefBakis = Math.PI;
+  $('anahtarVar').hidden = true;
+  $('bossCan').hidden = true;
+  $('skor').textContent = `0 / ${altinlar.length}`;
+  kayittanBasla();
+}
+
+function kaybet(neden) {
+  if (bitisSayaci > 0) return;               // taç alındıysa artık kaybedilmez
+  duyur(neden);
+  kayittanBasla();
+}
+
+// Ekranda kısa bir yazı gösterir
+let yaziZamani;
+function duyur(metin) {
+  $('duyuru').textContent = metin;
+  $('duyuru').classList.add('acik');
+  clearTimeout(yaziZamani);
+  yaziZamani = setTimeout(() => $('duyuru').classList.remove('acik'), 1300);
+}
+
+// Basınca sallanır, 0,7 saniye sonra düşer, biraz sonra geri gelir
+function dusenPlatform(p, dt) {
+  if (zemin === p && yerde > 0 && p.sayac === 0) p.sayac = dt;
+  if (p.sayac === 0) return;
+  p.sayac += dt;
+  if (p.sayac < 0.7) p.grup.position.x = p.x + Math.sin(p.sayac * 60) * 0.05;
+  else if (p.sayac < 3) { p.aktif = false; p.grup.position.y -= (p.sayac - 0.7) * 14 * dt; }
+  else { p.sayac = 0; p.aktif = true; p.grup.position.set(p.x, p.ust, p.z); }
+}
+
+// Hareketli platformları kaydırır. Karakter üstündeyse onu da birlikte taşır
+function platformlariOynat(dt) {
+  for (const p of platformlar) {
+    if (p.duser) dusenPlatform(p, dt);
+    if (!p.hareket) continue;
+    const { eksen, mesafe, tur } = p.hareket;
+    const yeni = p.merkez[eksen] + Math.sin(sure * ZORLUK * 2 * Math.PI / tur) * mesafe;
+    const kayma = yeni - p[eksen];                    // bu adımda ne kadar gitti?
+    p[eksen] = yeni;
+    p.grup.position[eksen] = yeni;
+    if (eksen === 'x') p.hizX = kayma / dt; else p.hizZ = kayma / dt;
+    if (zemin === p && yerde > 0) karakter.position[eksen] += kayma;
+  }
+}
+
+// Düşman menzilde mi ve nişan noktası ona doğru mu?
+const ara = new THREE.Vector3();
+function vurulabilirMi(d) {
+  const b = d.userData;
+  ara.copy(d.position).sub(karakter.position);
+  if (!b.canli || Math.abs(ara.y) > b.yaricap + 0.9) return false;
+  ara.y = 0;
+  if (ara.length() > KILIC_MENZILI + b.yaricap - 0.6) return false;
+  return ara.normalize().dot(nisanYonu()) > 0.5;     // 1 = tam karşıda, 0 = tam yanda
+}
+
+// Karaktere doğru yürütür. sol, sag, on, arka = gidebildiği sınırlar
+function pesineDus(d, hiz, dt) {
+  const b = d.userData;
+  const dx = karakter.position.x - d.position.x, dz = karakter.position.z - d.position.z;
+  const uzak = Math.hypot(dx, dz) || 1;
+  d.position.x += dx / uzak * hiz * ZORLUK * dt;
+  d.position.z += dz / uzak * hiz * ZORLUK * dt;
+  if (b.sol !== undefined) sinirla(d);
+  d.rotation.y = Math.atan2(dx, dz);         // sana baksın
+}
+function sinirla(d) {
+  const b = d.userData;
+  d.position.x = THREE.MathUtils.clamp(d.position.x, b.sol, b.sag);
+  d.position.z = THREE.MathUtils.clamp(d.position.z, b.arka, b.on);
+}
+
+// Her düşman türünün nasıl davrandığı
+const davranis = {
+  devriye(d, b, dt) {                        // yürü, kenara gelince geri dön
+    d.position.x += b.yon * b.hiz * ZORLUK * dt;
+    if (d.position.x > b.sag) b.yon = -1;
+    if (d.position.x < b.sol) b.yon = 1;
+    d.rotation.y = b.yon * 0.6;
+  },
+  kovalayan(d, b, dt) {                      // 6 birimden yakınsan peşine düş
+    if (Math.hypot(karakter.position.x - d.position.x, karakter.position.z - d.position.z) < 6) pesineDus(d, b.hiz, dt);
+  },
+  ucan(d, b, dt) {                           // karakter tetik çizgisini geçince uyanır ve uçarak kovalar
+    for (const [i, k] of b.kanatlar.entries()) k.rotation.z = Math.sin(sure * 16) * 0.6 * (i ? 1 : -1);
+    if (!b.uyandi) {
+      if (karakter.position.z > b.tetik) return;
+      b.uyandi = true;
+      duyur('Kaç!');
+    }
+    pesineDus(d, b.hiz, dt);
+    d.position.y += THREE.MathUtils.clamp(karakter.position.y + 0.1 - d.position.y, -1, 1) * 4 * dt;
+  },
+  boss: bossOynat,
+};
+
+// BOSS: durumlar sırayla döner. Kovala -> hazırlan -> atıl -> yorul -> kovala -> çömel -> zıpla -> yorul
+// Buna "durum makinesi" denir, oyunlardaki çoğu düşman böyle yazılır
+function bossOynat(d, b, dt) {
+  const kizgin = b.can <= b.tamCan / 2;      // canı yarıya inince hızlanır
+  const gec = (durum, sn) => { b.durum = durum; b.sayac = sn * (kizgin ? 0.75 : 1); };
+  b.sayac -= dt;
+  d.rotation.z = 0;
+  d.scale.setScalar(b.boyut);
+  const yerY = b.ust + b.yaricap;
+
+  if (b.durum === 'bekle') {                 // karakter alana girince dövüş başlar
+    if (zemin !== platformlar[platformlar.length - 1] || karakter.position.z > -52.5) return;
+    b.sira = 0;
+    $('bossCan').hidden = false;
+    duyur('Boynuz Kral!');
+    gec('kovala', 2.2);
+  } else if (b.durum === 'kovala') {
+    pesineDus(d, b.hiz * (kizgin ? 1.3 : 1), dt);
+    if (b.sayac <= 0) gec(b.sira++ % 2 === 0 ? 'hazirlan' : 'comel', 0.9);
+  } else if (b.durum === 'hazirlan') {       // titrer: birazdan atılacak, yana kaç!
+    d.rotation.z = Math.sin(b.sayac * 50) * 0.12;
+    const dx = karakter.position.x - d.position.x, dz = karakter.position.z - d.position.z, u = Math.hypot(dx, dz) || 1;
+    d.rotation.y = Math.atan2(dx, dz);
+    b.atilma = [dx / u, dz / u];
+    if (b.sayac <= 0) gec('atil', 0.95);
+  } else if (b.durum === 'atil') {
+    d.position.x += b.atilma[0] * 13 * ZORLUK * dt;
+    d.position.z += b.atilma[1] * 13 * ZORLUK * dt;
+    sinirla(d);
+    if (b.sayac <= 0) gec('yorgun', 2);
+  } else if (b.durum === 'comel') {          // ezilir: birazdan zıplayacak
+    d.scale.set(b.boyut * 1.15, b.boyut * 0.7, b.boyut * 1.15);
+    d.position.y = yerY - 0.35;
+    if (b.sayac <= 0) { gec('zipla', 0.9); b.ziplamaSuresi = b.sayac; }
+  } else if (b.durum === 'zipla') {
+    const t = 1 - Math.max(b.sayac, 0) / b.ziplamaSuresi;
+    pesineDus(d, 4, dt);
+    d.position.y = yerY + Math.sin(t * Math.PI) * 4;
+    if (b.sayac <= 0) {                      // yere indi: dalga çıkar, üstünden zıpla
+      d.position.y = yerY;
+      dalga.position.set(d.position.x, b.ust + 0.12, d.position.z);
+      dalga.scale.setScalar(1);
+      dalga.visible = true;
+      gec('yorgun', 2);
+    }
+  } else if (b.durum === 'yorgun') {         // başı döner: vurma zamanı, değsen de bir şey olmaz
+    d.rotation.y += 2.5 * dt;
+    d.rotation.z = Math.sin(b.sayac * 6) * 0.18;
+    if (b.sayac <= 0) gec('kovala', 2.6);
+  }
+}
+
+// Bossun yere inince çıkardığı halka büyür. Yerdeysen ve sana değerse yakalanırsın
+function dalgayiOynat(dt) {
+  if (!dalga?.visible) return;
+  const yaricap = dalga.scale.x + 8 * ZORLUK * dt;
+  dalga.scale.set(yaricap, yaricap, 3);
+  if (yaricap > 15) dalga.visible = false;
+  const uzak = Math.hypot(karakter.position.x - dalga.position.x, karakter.position.z - dalga.position.z);
+  const ayakYuksekligi = karakter.position.y - AYAK - dalga.position.y;
+  if (Math.abs(uzak - yaricap) < 0.25 && ayakYuksekligi < 0.35) kaybet('Dalgaya yakalandın!');
+}
+
+function bossCaniGoster() {
+  const { can, tamCan } = boss.userData;
+  $('bossCan').lastElementChild.innerHTML = Array.from({ length: tamCan }, (_, i) => `<i class="${i < can ? '' : 'bos'}"></i>`).join('');
+}
+
+// Kılıç değince: canı bir azalır, geri itilir. Canı bittiyse ölür
+function darbeAl(d) {
+  const b = d.userData;
+  b.sonVurus = savurmaNo;
+  b.can--;
+  b.parlama = 0.15;
+  const x = d.position.x - karakter.position.x, z = d.position.z - karakter.position.z, u = Math.hypot(x, z) || 1;
+  if (b.can > 0) {
+    if (b.tur === 'boss') bossCaniGoster();
+    else { d.position.x += x / u * 4; d.position.z += z / u * 4; duyur(b.can + ' darbe kaldı'); }
+    return;
+  }
+  b.canli = false; b.olum = 0.4;
+  b.savrulma = new THREE.Vector3(x / u * 9, 5, z / u * 9);
+  duyur('Yendin!');
+  if (b.anahtar) anahtariDusur(d.position);
+  if (b.tur === 'boss') {                    // tacı yere düşer
+    b.tac.visible = false;
+    dalga.visible = false;
+    bossCaniGoster();
+    tac.position.set(d.position.x, b.ust + 0.9, d.position.z);
+    tac.visible = true;
+    duyur('Tacı al!');
+  }
+}
+
+// Anahtar düşmanın öldüğü yere düşer. Altı boşluksa son adaya konur
+function anahtariDusur(yer) {
+  const p = platformlar.find(p => !p.hareket && !p.duser && Math.abs(yer.x - p.x) < p.en / 2 && Math.abs(yer.z - p.z) < p.boy / 2);
+  const [x, z, ust] = bolum.anahtarYeri;
+  if (p) anahtar.position.set(yer.x, p.ust + 1, yer.z);
+  else { anahtar.position.set(x, ust + 1, z); duyur('Anahtar son adaya düştü!'); }
+  anahtar.visible = true;
+}
+
+// Düşmanları yürütür, kılıç ya da karakter değdi mi diye bakar
+function dusmanlariOynat(dt) {
+  for (const d of dusmanlar) {
+    const b = d.userData;
+    b.parlama -= dt;
+    b.govdeRengi.emissive.setHex(b.parlama > 0 ? 0xffffff : 0);   // darbe alınca beyaz parlar
+    if (!b.canli) {                          // yenildiyse geri savrulup küçülerek kaybolsun
+      if (!d.visible) continue;
+      d.position.addScaledVector(b.savrulma, dt);
+      d.rotation.x -= 14 * dt;
+      d.scale.setScalar(Math.max(b.olum / 0.4, 0.01) * b.boyut);
+      b.olum -= dt;
+      if (b.olum <= 0) d.visible = false;
+      continue;
+    }
+    davranis[b.tur](d, b, dt);
+
+    // Kılıç: savuruşun ilk yarısında ve nişan aldığımız yöndeyse, her savuruşta bir kez
+    if (savurma > KILIC_BEKLEME / 2 && b.sonVurus !== savurmaNo && vurulabilirMi(d)) { darbeAl(d); continue; }
+
+    const yatay = Math.hypot(d.position.x - karakter.position.x, d.position.z - karakter.position.z);
+    const dikey = Math.abs(d.position.y - karakter.position.y);
+    const zararsiz = b.durum === 'yorgun' || b.durum === 'bekle';
+    if (yatay < b.yaricap + 0.3 && dikey < b.yaricap + 0.5 && !zararsiz) { kaybet('Yakalandın!'); return; }
+  }
+}
+
+// Anahtar, kapı ve taç
+const yakinMi = (nesne, mesafe) => Math.hypot(nesne.position.x - karakter.position.x, nesne.position.z - karakter.position.z) < mesafe
+  && Math.abs(nesne.position.y - karakter.position.y) < 2;
+function odulleriKontrolEt(dt) {
+  if (anahtar.visible && yakinMi(anahtar, 1)) {
+    anahtar.visible = false;
+    anahtarAlindi = true;
+    $('anahtarVar').hidden = false;
+    duyur('Anahtarı aldın!');
+  }
+  if (kapi) {
+    const eksik = altinlar.length - skor, acik = anahtarAlindi && eksik === 0;
+    kapi.userData.kanat.visible = kapi.userData.kilit.visible = !acik;
+    kapi.userData.isik.visible = acik;
+    uyariZamani -= dt;
+    if (yakinMi(kapi, 1.3)) {
+      if (acik) return sonrakiBolum();
+      if (uyariZamani <= 0) {
+        uyariZamani = 1.5;
+        duyur(eksik > 0 ? `${eksik} altın eksik` : 'Anahtar lazım');
+      }
+    }
+  }
+  if (tac?.visible && yakinMi(tac, 1.4)) {
+    tac.visible = false;
+    basTaci.visible = true;
+    bitisSayaci = 1.8;
+    duyur('Yeni kral sensin!');
+  }
+  if (bitisSayaci > 0 && (bitisSayaci -= dt) <= 0) kazandi();
+}
+
+function sonrakiBolum() {
+  $('perde').classList.add('acik');          // beyaz parlama ile geçiş
+  setTimeout(() => $('perde').classList.remove('acik'), 60);
+  bolumeBasla(bolumNo + 1);
+  ilerleme.acik = Math.max(ilerleme.acik, bolumNo);
+  ilerlemeyiSakla();
+  duyur('Bölüm ' + (bolumNo + 1));
+}
+
+// Bu fonksiyon saniyede 120 kez çalışır. dt = geçen süre
+function adim(dt) {
+  sure += dt;
+  yerde -= dt;
+  ziplamaIstegi -= dt;
+  platformlariOynat(dt);
+
+  savurma -= dt;
+
+  // a) Hareket: tuş basılıysa hızlan, yerde tuşu bırakınca hemen dur
+  const yon = yonuBul();
+  const tutunma = yerde > 0 ? 14 : 5;      // havadayken daha az kontrol
+  if (yon.length() > 0.1) {
+    if (savurma <= 0) hedefBakis = Math.atan2(yon.x, yon.z);
+  } else if (yerde > 0) hizi.x = hizi.z = 0;
+  hizi.x += (yon.x * HIZ - hizi.x) * tutunma * dt;
+  hizi.z += (yon.z * HIZ - hizi.z) * tutunma * dt;
+
+  // b) Zıplama: sadece yerdeyken
+  if (ziplamaIstegi > 0 && yerde > 0) {
+    hizi.y = ZIPLAMA;
+    hizi.x += zemin.hizX; hizi.z += zemin.hizZ;   // platformun hızı da eklensin
+    yerde = 0; ziplamaIstegi = 0;
+  }
+
+  // c) Yerçekimi ve konum
+  hizi.y -= YERCEKIMI * dt;
+  karakter.position.addScaledVector(hizi, dt);
+
+  // d) Çarpışma: karakteri bir kutu say, platformla iç içe geçtiyse dışarı it
+  for (const p of platformlar) {
+    if (!p.aktif) continue;
+    const dx = karakter.position.x - p.x, dy = karakter.position.y - (p.ust - 0.4), dz = karakter.position.z - p.z;
+    const icX = GENISLIK + p.en / 2 - Math.abs(dx);  // her yönde ne kadar iç içe?
+    const icY = AYAK + 0.4 - Math.abs(dy);
+    const icZ = GENISLIK + p.boy / 2 - Math.abs(dz);
+    if (icX <= 0 || icY <= 0 || icZ <= 0) continue;  // değmiyor
+    if (dy > 0 && hizi.y <= 0 && icY < 0.2) {        // üstüne bastık
+      karakter.position.y += icY;
+      hizi.y = 0; yerde = 0.1; zemin = p;
+    } else if (icY < icX && icY < icZ) {             // alttan kafa attık
+      karakter.position.y += Math.sign(dy) * icY;
+      hizi.y = Math.min(hizi.y, 0);
+    } else if (icX < icZ) {                          // yandan çarptık
+      karakter.position.x += Math.sign(dx) * icX; hizi.x = 0;
+    } else {
+      karakter.position.z += Math.sign(dz) * icZ; hizi.z = 0;
+    }
+  }
+
+  dusmanlariOynat(dt);
+  dalgayiOynat(dt);
+
+  // e) Kayıt noktası: bayraklı platforma bastıysak ve öncekinden ilerideyse kaydet
+  if (yerde > 0 && zemin?.kayit && platformlar.indexOf(zemin) > platformlar.indexOf(kayit)) {
+    kayit = zemin;
+    kayit.kumas.material.color.set(0x2fbf4a);
+    duyur('Kaydedildi!');
+  }
+
+  // f) Altın toplama: karakter yeterince yakınsa altını al
+  for (const a of altinlar) {
+    if (a.visible && a.position.distanceTo(karakter.position) < 1.1) {
+      a.visible = false;
+      skor++;
+      $('skor').textContent = `${skor} / ${altinlar.length}`;
+    }
+  }
+
+  // g) Düştü mü, anahtarı, kapıyı ya da tacı buldu mu?
+  if (karakter.position.y < -8) { bitisSayaci = 0; kaybet('Düştün!'); }
+  odulleriKontrolEt(dt);
+}
+
+// Esc'e basınca oyun durur
+function duraklat() {
+  oynaniyor = false;
+  $('baslik').textContent = 'Duraklatıldı';
+  $('mesaj').textContent = 'Kaldığın yerden devam edebilirsin.';
+  $('basla').textContent = 'Devam et';
+  $('bolumSec').hidden = true;
+  $('panel').hidden = false;
+  $('nisan').hidden = true;
+}
+
+// Bölüm seçme düğmeleri: ulaşmadığın bölümler kilitli
+function bolumleriGoster() {
+  $('bolumSec').hidden = false;
+  $('bolumSec').innerHTML = bolumler.map((_, i) => `<button id="bolum${i + 1}" aria-pressed="${i === secilen}" ${i > ilerleme.acik ? 'disabled' : ''}>Bölüm ${i + 1}</button>`).join('');
+  bolumler.forEach((_, i) => $('bolum' + (i + 1)).addEventListener('click', () => { secilen = i; bolumleriGoster(); }));
+}
+bolumleriGoster();
+
+let yeniOyun = true;                                      // düğme yeni oyun mu açsın, devam mı etsin?
+function kazandi() {
+  oynaniyor = false; yeniOyun = true;
+  $('nisan').hidden = true;
+  document.exitPointerLock?.();                           // fareyi geri ver
+  bakis = hedefBakis = 0; savurma = 0;                    // kameraya dön
+  const yeni = bastanMi && (!ilerleme.rekor || sure < ilerleme.rekor);
+  if (yeni) ilerleme.rekor = sure;
+  ilerleme.tac = true;
+  ilerlemeyiSakla();
+  secilen = 0;
+  bolumleriGoster();
+  $('bossCan').hidden = true;
+  $('baslik').textContent = 'Kral Utku!';
+  $('mesaj').textContent = `Süren ${yaz(sure)}. ` + (yeni ? 'Bu yeni rekorun.' : ilerleme.rekor ? `Rekorun ${yaz(ilerleme.rekor)}.` : 'Rekor için 1. bölümden başla.');
+  $('basla').textContent = 'Tekrar oyna';
+  $('panel').hidden = false;
+}
+
+$('basla').addEventListener('click', () => {
+  $('panel').hidden = true;
+  $('basla').blur();
+  $('nisan').hidden = false;
+  for (const k in basili) basili[k] = false;
+  parmaklar.clear();
+  if (yeniOyun) {
+    sure = 0;
+    bastanMi = secilen === 0;                            // rekor sadece 1. bölümden başlayınca sayılır
+    bolumeBasla(secilen);
+  }
+  yeniOyun = false;
+  oynaniyor = true;
+  kamerayiTasi(1);
+  fareyiKilitle();
+});
+
+// ============================================================
+// 6) OYUN DÖNGÜSÜ: her karede hesapla, sonra çiz
+// ============================================================
+// Kol ve bacakları oynatır. Oyunun kurallarını etkilemez, sadece görüntü
+let adimFazi = 0;
+function canlandir(gecen) {
+  let aci = hedefBakis - bakis;
+  aci = Math.atan2(Math.sin(aci), Math.cos(aci));        // hep kısa yoldan dön
+  bakis += aci * (1 - Math.exp(-16 * gecen));
+  karakter.rotation.y = bakis;
+  const kosma = oynaniyor ? Math.min(Math.hypot(hizi.x, hizi.z) / HIZ, 1) : 0;
+  adimFazi += gecen * 13;
+  let salinim = Math.sin(adimFazi) * 0.95 * kosma;       // sinüs: ileri, geri, ileri...
+  const havada = oynaniyor && yerde <= 0;
+  if (havada) salinim = 0.6;                             // zıplarken bacaklar açık dursun
+  bacaklar[0].rotation.x = salinim;
+  bacaklar[1].rotation.x = -salinim;
+  kollar[1].rotation.x = havada ? -2.4 : salinim;
+  kollar[0].rotation.x = -0.55 - salinim * 0.4;          // kılıçlı kol
+  kilic.rotation.x = -0.2;
+  govde.rotation.y = 0;
+  iz.material.opacity = 0;
+  if (savurma > 0) {
+    const t = Math.min((1 - savurma / KILIC_BEKLEME) * 2, 1);   // 0'dan 1'e: savuruşun neresindeyiz
+    kollar[0].rotation.x = -1.5;                         // kol öne
+    kilic.rotation.x = 1.35;                             // kılıç kolla aynı doğrultuda
+    govde.rotation.y = -1.3 + 2.4 * t;                   // belden dön
+    iz.material.opacity = 0.55 * (1 - t);
+  }
+}
+
+let uzaklik = ayar.uzaklik;                    // kameranın o anki uzaklığı
+const odak = new THREE.Vector3();             // kameranın baktığı omuz hizası
+
+function kamerayiTasi(yumusaklik) {
+  const hedefUzaklik = ayar.uzaklik * (innerWidth < innerHeight ? 1.3 : 1);   // dikey ekranda geri çekil
+  uzaklik += (hedefUzaklik - uzaklik) * yumusaklik;      // birden değil, kayarak yakınlaş
+  const y = Math.max(karakter.position.y, -1);
+  if (yeniOyun) {                                      // menüdeyken karaktere yakından bak
+    kamera.position.set(karakter.position.x + 1.2, y + 0.9, karakter.position.z + 6.4);
+    kamera.lookAt(karakter.position.x, y - 1.75, karakter.position.z);
+    gunes.position.set(karakter.position.x + 9, 20, karakter.position.z + 8);
+    gunes.target.position.set(karakter.position.x, 0, karakter.position.z - 4);
+    return;
+  }
+  // Sağ omzun arkasında dur: karakter solda kalır, nişan noktasının önü açık olur
+  const on = { x: -Math.sin(kameraX), z: -Math.cos(kameraX) };
+  const omuz = new THREE.Vector3(karakter.position.x - on.z, Math.max(karakter.position.y, -3) + 1.3, karakter.position.z + on.x);
+  odak.lerp(omuz, yumusaklik);
+  kamera.rotation.set(kameraY, kameraX, 0, 'YXZ');
+  kamera.position.set(0, 0, uzaklik).applyEuler(kamera.rotation).add(odak);
+  gunes.position.set(karakter.position.x + 9, 20, karakter.position.z + 8);
+  gunes.target.position.set(karakter.position.x, 0, karakter.position.z - 4);
+}
+
+function boyutla() {
+  cizici.setPixelRatio(Math.min(devicePixelRatio, 2));
+  cizici.setSize(innerWidth, innerHeight, false);
+  kamera.aspect = innerWidth / innerHeight;
+  kamera.updateProjectionMatrix();
+}
+addEventListener('resize', boyutla);
+
+// AKICILIK: oyun saniyede 120 adım hesaplar, ama ekran 60, 144 ya da 165 kez çizilebilir.
+// Çizim iki adımın arasına denk gelince nesneleri iki konumun arasında gösteririz (interpolasyon)
+const hareketliler = () => [karakter, ...dusmanlar, ...platformlar.filter(p => p.hareket || p.duser).map(p => p.grup)];
+function konumlariSakla() {
+  for (const n of hareketliler()) (n.userData.eski ??= new THREE.Vector3()).copy(n.position);
+}
+function aradaGoster(oran, ciz) {
+  const liste = hareketliler();
+  for (const n of liste) {
+    const { eski } = n.userData;
+    (n.userData.gercek ??= new THREE.Vector3()).copy(n.position);
+    if (eski && eski.distanceTo(n.position) < 1) n.position.lerpVectors(eski, n.userData.gercek, oran);
+  }
+  ciz();
+  for (const n of liste) n.position.copy(n.userData.gercek);   // gerçek konumu geri koy
+}
+
+const ADIM = 1 / 120;
+let onceki = 0, birikim = 0;
+function kare(simdi) {
+  const gecen = Math.min((simdi - onceki) / 1000, 0.05);
+  onceki = simdi;
+  if (oynaniyor) {
+    birikim += gecen;
+    while (birikim >= ADIM && oynaniyor) { konumlariSakla(); adim(ADIM); birikim -= ADIM; }
+    $('sure').textContent = yaz(sure);
+    $('nisan').classList.toggle('hedefte', dusmanlar.some(vurulabilirMi));   // vurabilecekken büyür
+  }
+  for (const a of altinlar) a.rotation.y = simdi / 500;
+  anahtar.rotation.y = simdi / 600;
+  if (tac) tac.rotation.y = simdi / 600;
+  canlandir(gecen);
+  // Kamera açısı nişanı çok kısa bir gecikmeyle takip eder, küçük fare titremeleri görünmez
+  const don = 1 - Math.exp(-45 * gecen);
+  kameraX += (bakisX - kameraX) * don;
+  kameraY += (bakisY - kameraY) * don;
+  aradaGoster(oynaniyor ? birikim / ADIM : 1, () => {
+    kamerayiTasi(1 - Math.exp(-18 * gecen));
+    cizici.render(sahne, kamera);
+  });
+}
+function dongu(simdi) {
+  kare(simdi);
+  requestAnimationFrame(dongu);
+}
+
+boyutla();
+bolumeBasla(0);
+bakis = hedefBakis = 0;
+karakter.position.y = AYAK;
+kamerayiTasi(1);
+requestAnimationFrame(dongu);
+
+window.oyun = { karakter, hizi, adim, kare, saldir, basili, kamera, zipla: () => { ziplamaIstegi = 0.12; }, bakisAyarla: a => { bakisX = a; }, bakis: () => bakisX, bolumeBasla,
+  get platformlar() { return platformlar; }, get altinlar() { return altinlar; }, get dusmanlar() { return dusmanlar; }, get boss() { return boss; }, get tac() { return tac; }, get anahtar() { return anahtar; },
+  get kapi() { return kapi; }, get dalga() { return dalga; }, get zemin() { return yerde > 0 ? zemin : null; }, get bolumNo() { return bolumNo; }, get anahtarAlindi() { return anahtarAlindi; } };  // konsoldan denemek için
+}
+</script>
+</body>
+</html>
